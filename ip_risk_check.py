@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Screen signup/reward IPs with the ScoreIP IP fraud score API.
 
-Config via env:
-  SCOREIP_API_KEY     required
-  SCOREIP_API_BASE    default https://www.scoreip.net
-  SCOREIP_API_PATH    default /api/analyze (set per current API docs)
-  SCOREIP_AUTH_HEADER default X-API-Key
+Docs: https://www.scoreip.net/developers/
+  GET https://www.scoreip.net/api/analyze?ip=1.1.1.1
+  Header: X-API-Key: <key>   (env IP_API_KEY)
+  Response: JSON array, even for one IP; check item["error"] before item["score"].
 """
-import argparse, csv, json, os, sys, urllib.request
+import argparse, csv, json, os, sys, urllib.parse, urllib.request
+
+API_URL = "https://www.scoreip.net/api/analyze"
 
 def decision(score):
     if score is None: return "unknown"
@@ -17,24 +18,32 @@ def decision(score):
     return "block"
 
 def lookup(ip):
-    base = os.environ.get("SCOREIP_API_BASE", "https://www.scoreip.net").rstrip("/")
-    path = os.environ.get("SCOREIP_API_PATH", "/api/analyze")
-    header = os.environ.get("SCOREIP_AUTH_HEADER", "X-API-Key")
-    key = os.environ.get("SCOREIP_API_KEY")
+    key = os.environ.get("IP_API_KEY") or os.environ.get("SCOREIP_API_KEY")
     if not key:
-        sys.exit("Set SCOREIP_API_KEY (5,000 free lookups at https://www.scoreip.net/)")
-    req = urllib.request.Request(
-        f"{base}{path}?ip={ip}",
-        headers={header: f"{key}", "Accept": "application/json"},
-    )
-    with urllib.request.urlopen(req, timeout=15) as r:
-        return json.load(r)
+        sys.exit("Set IP_API_KEY (5,000 free lookups at https://www.scoreip.net/)")
+    url = API_URL + "?" + urllib.parse.urlencode({"ip": ip})
+    req = urllib.request.Request(url, headers={"X-API-Key": key})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        items = json.load(r)
+    if not isinstance(items, list) or not items:
+        raise ValueError(f"Unexpected response: {items!r}")
+    return items[0]
 
-def score_of(data):
-    for k in ("fraud_score", "risk_score", "score"):
-        if isinstance(data.get(k), (int, float)):
-            return data[k]
-    return None
+def summarize(item):
+    if item.get("error"):
+        return {"ip": item.get("ip"), "error": item["error"], "decision": "unknown"}
+    score = item.get("score")
+    basic = item.get("basic_info") or {}
+    proxy = basic.get("proxy_detection") or {}
+    return {
+        "ip": item.get("ip"),
+        "score": score,
+        "decision": decision(score),
+        "binary_label": item.get("binary_label"),
+        "usage_type": basic.get("usage_type"),
+        "proxy_status": proxy.get("status"),
+        "proxy_reason": proxy.get("reason"),
+    }
 
 def main():
     p = argparse.ArgumentParser(description="IP risk checker (ScoreIP)")
@@ -46,15 +55,14 @@ def main():
     if a.csv:
         rows = list(csv.DictReader(open(a.csv, newline="")))
         out = open(a.out, "w", newline="") if a.out else sys.stdout
-        w = csv.writer(out); w.writerow(["ip", "score", "decision"])
+        w = csv.writer(out)
+        w.writerow(["ip", "score", "decision", "binary_label", "usage_type", "proxy_status", "error"])
         for row in rows:
-            ip = row[a.ip_column].strip()
-            s = score_of(lookup(ip))
-            w.writerow([ip, s, decision(s)])
+            s = summarize(lookup(row[a.ip_column].strip()))
+            w.writerow([s.get("ip"), s.get("score"), s["decision"], s.get("binary_label"),
+                        s.get("usage_type"), s.get("proxy_status"), s.get("error", "")])
     elif a.ip:
-        data = lookup(a.ip)
-        s = score_of(data)
-        print(json.dumps({"ip": a.ip, "score": s, "decision": decision(s), "raw": data}, indent=2))
+        print(json.dumps(summarize(lookup(a.ip)), indent=2))
     else:
         p.print_help()
 

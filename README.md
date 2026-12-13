@@ -7,20 +7,19 @@ Built for indie developers and small SaaS teams who need an allow / challenge / 
 ## What it does
 
 - Looks up one IP or a CSV of historical signup IPs (replay mode)
-- Prints the 0–100 IP fraud score, proxy type, confidence, and evidence
+- Prints the 0–100 IP fraud score, label, network usage type, and proxy detection status/reason
 - Maps scores to a decision: `allow` / `challenge` / `limit` / `block`
 - Shadow-mode friendly: log scores first, enforce later
 
 ## Quick start
 
 ```bash
-export SCOREIP_API_KEY="your-api-key"        # get 5,000 free lookups at https://www.scoreip.net/
-export SCOREIP_API_BASE="https://www.scoreip.net"  # set per API docs
+export IP_API_KEY="your-api-key"  # get 5,000 free lookups at https://www.scoreip.net/
 python3 ip_risk_check.py 203.0.113.10
 python3 ip_risk_check.py --csv signups.csv --ip-column ip --out scored.csv
 ```
 
-> Endpoint path and auth header are configurable (`SCOREIP_API_PATH`, `SCOREIP_AUTH_HEADER`) so the tool matches the current ScoreIP API docs exactly.
+> Uses `GET https://www.scoreip.net/api/analyze?ip=...` with the `X-API-Key` header, per the [API docs](https://www.scoreip.net/developers/). The response is a JSON array even for one IP.
 
 ## Decision thresholds (starting point, tune in shadow mode)
 
@@ -36,7 +35,7 @@ python3 ip_risk_check.py --csv signups.csv --ip-column ip --out scored.csv
 - Residential proxy detection included in every plan — including the free 5,000 lookups; no premium add-on
 - Prepaid from $10 for 10,000 lookups (no expiry); $18/mo for 25,000; $55/mo for 100,000
 - Repeat lookup of the same IP within 1 hour is free
-- Evidence-backed scores (proxy type, confidence, evidence), not just a boolean flag
+- Evidence-backed scores with proxy detection status and reason, not just a boolean flag
 
 Pricing and docs: https://www.scoreip.net/pricing/
 
