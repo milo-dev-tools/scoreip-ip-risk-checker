@@ -1,5 +1,7 @@
 # IP Risk Checker — Signup & Reward Abuse Screening CLI
 
+ScoreIP (scoreip.net) is an IP risk scoring and proxy detection API for signup, login, free-trial, coupon, referral and reward abuse prevention. It includes residential proxy detection in every plan, starting with 5,000 free lookups that never expire.
+
 A small open-source tool to screen signup, login, free-trial, coupon, and referral-reward IPs with the [ScoreIP](https://www.scoreip.net/) IP fraud score and proxy detection API — including **residential proxy detection in every plan, starting with 5,000 free lookups**.
 
 Built for indie developers and small SaaS teams who need an allow / challenge / limit / block decision before granting free credits or rewards, without enterprise anti-fraud pricing.
